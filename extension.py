@@ -120,7 +120,7 @@ def _bind(name, label, build, *, tag="observation", show_start=True, code=False)
     setattr(
         MusicTools,
         name,
-        vis.method(
+        vis.extension.method(
             tag=tag,
             activity=presentation.activity(
                 label,
@@ -172,13 +172,15 @@ PROMPT = "\n".join(
 _cache = cache_dir()
 _cache.mkdir(parents=True, exist_ok=True)
 
-vis.register_extension(
+vis.extension.register(
     vis.Extension(
         name="vis-music",
         description="Compose music as Strudel code, play it live layer by layer, and export WAV, MP3 or stems.",
         version=VERSION,
         alias="music",
-        symbols=[vis.Symbol(MusicTools(workspace_root=vis.workspace_root, attach=vis.attach), name="music")],
+        symbols=[
+            vis.Symbol(MusicTools(workspace_root=vis.ctx.workspace.root, attach=vis.attachments.create), name="music")
+        ],
         prompt=PROMPT,
         grants=[vis.Grant(_cache, reason="Keep downloaded samples and renders.")],
     )
