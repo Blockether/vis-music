@@ -7,6 +7,8 @@ import wave
 from pathlib import Path
 
 import pytest
+from blockether import vis
+from vis_lang_interface import process, runtime
 
 
 def write_click(path, seconds=0.1, rate=44100):
@@ -20,6 +22,28 @@ def write_click(path, seconds=0.1, rate=44100):
         out.setsampwidth(2)
         out.setframerate(rate)
         out.writeframes(frames)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def local_sdk():
+    """Bind the SDK for the whole session, so the one engine outlives each test.
+
+    Trusted test commands run without a jail."""
+
+    def start(command, *, allow_read_write=(), **options):
+        with backend.bind(session_id="tests"):
+            return vis.Shell(command, **options)
+
+    def attach(shell_id):
+        with backend.bind(session_id="tests"):
+            return vis.Shell.attach(shell_id)
+
+    with pytest.MonkeyPatch.context() as patch, vis.testing.LocalBackend() as backend:
+        patch.setattr(process, "shell_call", start)
+        patch.setattr(process, "attach_shell", attach)
+        patch.setattr(runtime, "attach_shell", attach)
+        with backend.bind(session_id="tests"):
+            yield backend
 
 
 @pytest.fixture(scope="session")

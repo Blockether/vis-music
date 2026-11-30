@@ -3,14 +3,22 @@
 import inspect
 import os
 
-import blockether.vis.extension as vis
+from blockether import vis
+from blockether.vis.activity import (
+    ActivityAudio,
+    ActivityMarkdown,
+    ActivityPresentation,
+    ActivitySection,
+    ActivityTable,
+    ActivityText,
+)
 from vis_lang_interface import presentation
 
 from vis_music.engine import cache_dir
 from vis_music.results import size_text
 from vis_music.tools import MusicTools
 
-VERSION = "0.2.3"
+VERSION = "0.3.0"
 MAX_ROWS = 40
 
 
@@ -21,14 +29,14 @@ def _layer_rows(layers):
         ]
         return ", ".join(marks) or "-"
 
-    return vis.ActivityTable(("Layer", "State"), tuple((layer.name, state(layer)) for layer in layers))
+    return ActivityTable(("Layer", "State"), tuple((layer.name, state(layer)) for layer in layers))
 
 
 def _warnings(warnings):
     if not warnings:
         return ()
     shown = "\n".join(f"- {w}" for w in warnings[:MAX_ROWS])
-    return (vis.ActivitySection("Warnings", f"{len(warnings)} warning(s)", (vis.ActivityMarkdown(shown),)),)
+    return (ActivitySection("Warnings", f"{len(warnings)} warning(s)", (ActivityMarkdown(shown),)),)
 
 
 def _names(layers):
@@ -38,19 +46,19 @@ def _names(layers):
 def _track(label, info):
     where = os.path.basename(info.source) if info.source != "code" else "inline code"
     summary = f"{where} · {len(info.layers)} layers · {info.cps:.3g} cps · {info.events_in_4_cycles} notes in 4 cycles"
-    return vis.ActivityPresentation(
+    return ActivityPresentation(
         label, summary, (_layer_rows(info.layers),), _warnings(info.warnings), outcome=_names(info.layers)
     )
 
 
 def _playback(label, playback):
     if not playback.is_playing:
-        return vis.ActivityPresentation(label, "silent", outcome="silent")
+        return ActivityPresentation(label, "silent", outcome="silent")
     playing = [layer for layer in playback.layers if layer.is_playing]
     summary = f"playing {_names(playing)} · {playback.cps:.3g} cps · cycle {playback.cycle:.1f}"
     if playback.is_changed:
         summary += " · replaced without a gap"
-    return vis.ActivityPresentation(
+    return ActivityPresentation(
         label,
         summary,
         (_layer_rows(playback.layers),),
@@ -65,8 +73,8 @@ def _events(label, result):
         for e in result.events[:MAX_ROWS]
     )
     summary = f"{result.total} notes · layers {', '.join(result.layers) or 'none'}"
-    return vis.ActivityPresentation(
-        label, summary, (vis.ActivityTable(("Layer", "Cycle", "Second", "Value"), rows),), _warnings(result.warnings)
+    return ActivityPresentation(
+        label, summary, (ActivityTable(("Layer", "Cycle", "Second", "Value"), rows),), _warnings(result.warnings)
     )
 
 
@@ -75,9 +83,9 @@ def _export(label, result):
     for f in result.files:
         name = os.path.basename(f.path)
         if f.attachment_id:
-            content.append(vis.ActivityAudio(f.attachment_id, name))
+            content.append(ActivityAudio(f.attachment_id, name))
     content.append(
-        vis.ActivityTable(
+        ActivityTable(
             ("File", "Layer", "Seconds", "Peak", "RMS", "Size"),
             tuple(
                 (
@@ -97,22 +105,28 @@ def _export(label, result):
     summary = f"{len(result.files)} file(s) · {first.seconds:.1f} s · {result.cycles:g} cycles"
     if any(f.peak >= 0.99 for f in result.files):
         summary += " · peak at 1.0: lower the gain"
-    return vis.ActivityPresentation(
+    return ActivityPresentation(
         label, summary, tuple(content), _warnings(result.warnings), outcome=os.path.basename(first.path)
     )
 
 
 def _sounds(label, result):
     text = ", ".join(result.sounds[:200])
-    sections = [
-        vis.ActivitySection("Banks", f"{len(result.banks)} banks", (vis.ActivityText(", ".join(result.banks)),))
-    ]
-    return vis.ActivityPresentation(
+    sections = [ActivitySection("Banks", f"{len(result.banks)} banks", (ActivityText(", ".join(result.banks)),))]
+    return ActivityPresentation(
         label,
         f"{result.total} sounds · {len(result.synths)} synths · {len(result.banks)} banks",
-        (vis.ActivityText(text or "no match"),),
+        (ActivityText(text or "no match"),),
         tuple(sections) + _warnings(result.errors),
     )
+
+
+extension = vis.Extension(
+    name="vis-music",
+    description="Compose music as Strudel code, play it live layer by layer, and export WAV, MP3 or stems.",
+    version=VERSION,
+    alias="music",
+)
 
 
 def _bind(name, label, build, *, tag="observation", show_start=True, code=False):
@@ -120,7 +134,7 @@ def _bind(name, label, build, *, tag="observation", show_start=True, code=False)
     setattr(
         MusicTools,
         name,
-        vis.extension.method(
+        extension.method(
             tag=tag,
             activity=presentation.activity(
                 label,
@@ -172,16 +186,6 @@ PROMPT = "\n".join(
 _cache = cache_dir()
 _cache.mkdir(parents=True, exist_ok=True)
 
-vis.extension.register(
-    vis.Extension(
-        name="vis-music",
-        description="Compose music as Strudel code, play it live layer by layer, and export WAV, MP3 or stems.",
-        version=VERSION,
-        alias="music",
-        symbols=[
-            vis.Symbol(MusicTools(workspace_root=vis.ctx.workspace.root, attach=vis.attachments.create), name="music")
-        ],
-        prompt=PROMPT,
-        grants=[vis.Grant(_cache, reason="Keep downloaded samples and renders.")],
-    )
-)
+extension.grant(_cache, reason="Keep downloaded samples and renders.")
+extension.expose(MusicTools(workspace_root=vis.context.workspace_root, attach=vis.Attachment.publish), name="music")
+extension.prompt = PROMPT
