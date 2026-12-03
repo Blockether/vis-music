@@ -1,0 +1,121 @@
+{
+  "track": "setcps(1)\nlead: note(\"c3 e3 g3 b3\").s(\"sine\").gain(.25)\n_off: note(\"c5\").s(\"triangle\")",
+  "calls": [
+    {
+      "id": "check",
+      "args": [
+        "$track"
+      ]
+    },
+    {
+      "id": "save",
+      "args": [
+        "songs/demo",
+        "$track"
+      ],
+      "options": {}
+    },
+    {
+      "id": "check",
+      "args": [
+        "songs/demo.strudel"
+      ]
+    },
+    {
+      "id": "events",
+      "args": [
+        "$track"
+      ],
+      "options": {
+        "layers": "lead",
+        "limit": 2
+      }
+    },
+    {
+      "id": "export",
+      "args": [
+        "$track",
+        "out/demo.wav"
+      ],
+      "options": {
+        "cycles": 1,
+        "tail": 0,
+        "stems": true
+      }
+    },
+    {
+      "id": "sounds",
+      "args": [],
+      "options": {
+        "filter": "sine|triangle",
+        "limit": 3
+      }
+    },
+    {
+      "id": "status",
+      "args": []
+    },
+    {
+      "id": "play",
+      "args": [
+        "$track"
+      ],
+      "options": {},
+      "error": "no audio output device"
+    },
+    {
+      "id": "stop",
+      "args": [],
+      "options": {
+        "shutdown": true
+      }
+    },
+    {
+      "id": "check",
+      "args": [
+        "missing.strudel"
+      ],
+      "error": "no track file"
+    },
+    {
+      "id": "save",
+      "args": [
+        "songs/demo",
+        "$track"
+      ],
+      "options": {
+        "overwrite": false
+      },
+      "error": "exists"
+    },
+    {
+      "id": "events",
+      "args": [
+        "$track"
+      ],
+      "options": {
+        "layers": [
+          "absent"
+        ]
+      },
+      "error": "unknown layer: absent"
+    },
+    {
+      "id": "export",
+      "args": [
+        "$track",
+        "out/demo.xyz"
+      ],
+      "options": {},
+      "error": "cannot write .xyz"
+    },
+    {
+      "id": "sounds",
+      "args": [],
+      "options": {
+        "filter": "["
+      },
+      "error": "regular expression"
+    }
+  ]
+}

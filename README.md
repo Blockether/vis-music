@@ -22,13 +22,27 @@ await music.export("songs/acid.strudel", "out/acid.wav", stems=True)  # acid.dru
 
 ## Install
 
-Requires Vis (`vis-agent`) 0.8.0 or newer and Python 3.12 or newer.
+Requires Vis (`vis-agent`) 0.8.0 or newer. See [Runtimes](#runtimes) for runtime requirements.
 
 ```bash
 vis-agent extension install Blockether/vis-music --trust
 ```
 
 Then run `/reload` in Vis.
+
+## Runtimes
+
+Vis uses the music implementation for your agent runtime.
+
+- **Python** needs Python 3.12 or newer. It supplies Node.js as a Python
+  dependency and can use `lameenc` for MP3.
+- **Babashka** needs standalone Node.js 22 or newer and `tar` on `PATH`.
+  Install FFmpeg to export compressed audio. Babashka does not need Python.
+  It uses the jailed shell service in Vis.
+  If the host lacks this service, the music tools report an error.
+
+Start a Babashka agent with `vis-agent --runtime babashka`, then use
+`(music/check "lead: note(\"c3 e3\").s(\"sine\")")` to check a track.
 
 ## Examples
 
@@ -46,8 +60,9 @@ Ten tracks in `examples/`. See [Examples](docs/examples.md) for the style and th
 | `music.export(track, out, cycles=0, seconds=0, stems=False)` | Renders offline, faster than real time. Vis shows a player. |
 | `music.sounds(filter)` | Sample names, drum machine banks and synths. |
 
-`music.export` writes WAV, MP3, FLAC, Ogg, Opus, M4A and AAC. FLAC, Ogg, Opus,
-M4A and AAC need `ffmpeg` on PATH; MP3 needs `lameenc` or `ffmpeg`.
+`music.export` writes WAV, MP3, FLAC, Ogg, Opus, M4A, and AAC. All compressed
+formats use `ffmpeg` on `PATH`. The Python implementation can use `lameenc`
+for MP3 instead.
 
 A track is a file path or the code itself. See [Examples](docs/examples.md) for the layer labels, `_` mute and `S` solo.
 
@@ -82,7 +97,8 @@ ext.expose(Jukebox(), name="jukebox")
 
 ```bash
 uv sync
-uv run pytest                     # offline: synths and a generated sample
+VIS_EXTENSION_SCHEMA_DIR=/path/to/vis-contract/schema uv run pytest
+(cd babashka && bb test)           # standalone Node.js, FFmpeg, and the test host
 python scripts/build.py           # after a change in js/
 vis-agent extension install . --trust --global --save
 ```
