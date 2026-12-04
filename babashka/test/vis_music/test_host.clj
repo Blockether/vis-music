@@ -75,13 +75,14 @@
       (finally (fs/delete-tree dir)))))
 
 (defn replay [{:strs [track calls]}]
-  (mapv (fn [{:strs [id args options error]}]
-          (let [call (ns-resolve 'vis-music.core (symbol id))
-                values (mapv #(if (= % "$track") track %) args)
-                args (cond-> values options (conj (update-keys options keyword)))]
-            (try (wire (with-call #(apply call args)))
-                 (catch Exception e
-                   (if (and error (str/includes? (str/lower-case (ex-message e)) error))
-                     {"error" error}
-                     (throw e))))))
-        calls))
+  (let [tools (into {} (map (juxt :id :fn)) (get-in (load-file "extension.bb") [:vis/extension :tools]))]
+    (mapv (fn [{:strs [id args options error]}]
+            (let [call (get tools (keyword id))
+                  values (mapv #(if (= % "$track") track %) args)
+                  args (cond-> values options (conj (update-keys options keyword)))]
+              (try (wire (with-call #(apply call args)))
+                   (catch Exception e
+                     (if (and error (str/includes? (str/lower-case (ex-message e)) error))
+                       {"error" error}
+                       (throw e))))))
+          calls)))
