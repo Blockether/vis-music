@@ -1,1 +1,609 @@
-{"alias":"music","category":"tools","contract_version":2,"description":"Compose music as Strudel code, play it live layer by layer, and export WAV, MP3 or stems.","env":["VIS_MUSIC_CACHE","VIS_MUSIC_WEBAUDIO","VIS_MUSIC_OFFLINE","VIS_MUSIC_NO_AUDIO","VIS_MUSIC_DEBUG","XDG_CACHE_HOME"],"implementations":{"babashka":{"entry":"babashka\/extension.bb","ns":"vis-music.extension"},"python":{"entry":"extension.py"}},"name":"vis-music","prompts":{"babashka":"A track is Strudel code. Tools with a track argument accept a file path or the code. Give options in one map:\n  (music\/check track) returns TrackInfo.\n  (music\/save path code {:overwrite true}) returns TrackInfo.\n  (music\/play track {:layers [] :cps 0}) returns Playback.\n  (music\/stop {:shutdown false}) returns Playback.\n  (music\/status) returns Playback.\n  (music\/events track {:layers [] :begin 0 :end 1 :limit 200}) returns Events.\n  (music\/export track out {:layers [] :cycles 0 :seconds 0 :tail 2 :stems false :bitrate 192}) returns Export.\n  (music\/sounds {:filter \"\" :refresh false :limit 300}) returns SoundList.\nWrite a track as named layers, one pattern each: `setcpm(120\/4)`, `drums: s(\"bd*4, hh*8\").bank(\"RolandTR909\")`, `bass: note(\"c2 eb2 g1\").s(\"sawtooth\")`. A label that starts or ends with `_` is muted; one that starts with `S` plays solo.\nRun `(music\/check track)` after each change. The result lists unknown sounds. `(music\/play track)` returns at once. Call it again to change the sound. `(music\/stop)` stops it.\n`(music\/export track out)` writes WAV, MP3, FLAC, Ogg, Opus, M4A, or AAC. `(music\/sounds {:filter \"piano|bd\"})` finds sample names and banks.","python":"music surface active \u2014 a track is Strudel code; each tool takes a track file path or the code:\n  music.check(track) -> TrackInfo\n  music.save(path, code, *, overwrite=True) -> TrackInfo\n  music.play(track, *, layers=(), cps=0) -> Playback\n  music.stop(*, shutdown=False) -> Playback\n  music.status() -> Playback\n  music.events(track, *, layers=(), begin=0, end=1, limit=200) -> Events\n  music.export(track, out, *, layers=(), cycles=0, seconds=0, tail=2, stems=False, bitrate=192) -> Export\n  music.sounds(filter='', *, refresh=False, limit=300) -> SoundList\nWrite a track as named layers, one pattern each: `setcpm(120\/4)`, `drums: s(\"bd*4, hh*8\").bank(\"RolandTR909\")`, `bass: note(\"c2 eb2 g1\").s(\"sawtooth\")`. A label that starts or ends with `_` is muted; one that starts with `S` plays solo.\nRun `music.check` after each change; it names unknown sounds. `music.play` returns at once: play again to change the sound, and `music.stop()` ends it.\n`music.export` writes wav, mp3, flac, ogg, opus or m4a. `music.sounds(\"piano|bd\")` finds sample names and banks."},"settings":[],"skills":[],"tools":[{"doc":"Compile a track and list its layers, tempo and unknown sounds.\n\nRaises MusicError with the compiler's message when the code is wrong.","handler":"check","id":"check","parameters":[{"doc":"Track file path, or the Strudel code itself.","name":"track","required":true,"type":"string"}],"result":{"additionalProperties":false,"description":"What a track contains, after it compiled.","properties":{"cps":{"description":"Cycles per second.","type":"number"},"events_in_4_cycles":{"description":"Notes that the first four cycles play.","type":"integer"},"is_saved":{"description":"The call wrote the track file.","type":"boolean"},"layers":{"description":"Layers in the order of the code.","items":{"additionalProperties":false,"description":"One named part of a track, such as `drums:` or `$:`.","properties":{"is_muted":{"description":"The label starts or ends with `_`.","type":"boolean"},"is_playing":{"description":"The engine plays this layer now.","type":"boolean"},"is_solo":{"description":"The label starts with `S`.","type":"boolean"},"name":{"description":"Label of the layer; `$0`, `$1` for unnamed `$:` blocks.","type":"string"}},"required":["name","is_muted","is_solo","is_playing"],"type":"object"},"type":"array"},"source":{"description":"Track file, or `code` for code given inline.","type":"string"},"warnings":{"description":"Sounds that are unknown or cannot play.","items":{"type":"string"},"type":"array"}},"required":["source","cps","layers","events_in_4_cycles","warnings","is_saved"],"type":"object"},"tag":"observation"},{"doc":"Check a track, then write it to a file. A track that does not compile\nis not written: MusicError says why.","handler":"save","id":"save","parameters":[{"doc":"Track file to write. A path without a suffix gets `.strudel`.","name":"path","required":true,"type":"string"},{"doc":"Strudel code of the track.","name":"code","required":true,"type":"string"},{"default":true,"doc":"Replace a file that exists.","name":"overwrite","required":false,"type":"boolean"}],"result":{"additionalProperties":false,"description":"What a track contains, after it compiled.","properties":{"cps":{"description":"Cycles per second.","type":"number"},"events_in_4_cycles":{"description":"Notes that the first four cycles play.","type":"integer"},"is_saved":{"description":"The call wrote the track file.","type":"boolean"},"layers":{"description":"Layers in the order of the code.","items":{"additionalProperties":false,"description":"One named part of a track, such as `drums:` or `$:`.","properties":{"is_muted":{"description":"The label starts or ends with `_`.","type":"boolean"},"is_playing":{"description":"The engine plays this layer now.","type":"boolean"},"is_solo":{"description":"The label starts with `S`.","type":"boolean"},"name":{"description":"Label of the layer; `$0`, `$1` for unnamed `$:` blocks.","type":"string"}},"required":["name","is_muted","is_solo","is_playing"],"type":"object"},"type":"array"},"source":{"description":"Track file, or `code` for code given inline.","type":"string"},"warnings":{"description":"Sounds that are unknown or cannot play.","items":{"type":"string"},"type":"array"}},"required":["source","cps","layers","events_in_4_cycles","warnings","is_saved"],"type":"object"},"tag":"mutation"},{"doc":"Play a track live on the speakers, and return at once.\n\nThe sound goes on until the stop tool. A second play replaces the\nplaying track on the next beat without a gap, so call it again after each\nchange, or with other `layers` to hear one part alone. Visual methods\ndraw nothing; `.midi()`, OSC and the microphone do not play.","handler":"play","id":"play","parameters":[{"doc":"Track file path, or the Strudel code itself.","name":"track","required":true,"type":"string"},{"default":[],"doc":"Layers to use, by label. An empty list uses the layers Strudel plays.","name":"layers","required":false,"type":["array","string","null"]},{"default":0,"doc":"Tempo in cycles per second; 0 keeps the track's own.","name":"cps","required":false,"type":"number"}],"result":{"additionalProperties":false,"description":"What the engine plays.","properties":{"cps":{"description":"Cycles per second of the playing track.","type":["number","null"]},"cycle":{"description":"Current cycle, or None when silent.","type":["number","null"]},"events_sent":{"description":"Notes sent to the synthesizer since play.","type":"integer"},"is_changed":{"description":"The call replaced a playing track without a gap.","type":"boolean"},"is_playing":{"type":"boolean"},"layers":{"items":{"additionalProperties":false,"description":"One named part of a track, such as `drums:` or `$:`.","properties":{"is_muted":{"description":"The label starts or ends with `_`.","type":"boolean"},"is_playing":{"description":"The engine plays this layer now.","type":"boolean"},"is_solo":{"description":"The label starts with `S`.","type":"boolean"},"name":{"description":"Label of the layer; `$0`, `$1` for unnamed `$:` blocks.","type":"string"}},"required":["name","is_muted","is_solo","is_playing"],"type":"object"},"type":"array"},"output":{"description":"Audio backend that plays, such as Core Audio; empty when silent.","type":"string"},"source":{"description":"Track file or `code`; empty when unknown.","type":"string"},"warnings":{"items":{"type":"string"},"type":"array"}},"required":["is_playing","cycle","cps","layers","events_sent","output","warnings","source","is_changed"],"type":"object"},"tag":"mutation"},{"doc":"Stop the sound.","handler":"stop","id":"stop","parameters":[{"default":false,"doc":"Also end the engine process; the next call starts it again.","name":"shutdown","required":false,"type":"boolean"}],"result":{"additionalProperties":false,"description":"What the engine plays.","properties":{"cps":{"description":"Cycles per second of the playing track.","type":["number","null"]},"cycle":{"description":"Current cycle, or None when silent.","type":["number","null"]},"events_sent":{"description":"Notes sent to the synthesizer since play.","type":"integer"},"is_changed":{"description":"The call replaced a playing track without a gap.","type":"boolean"},"is_playing":{"type":"boolean"},"layers":{"items":{"additionalProperties":false,"description":"One named part of a track, such as `drums:` or `$:`.","properties":{"is_muted":{"description":"The label starts or ends with `_`.","type":"boolean"},"is_playing":{"description":"The engine plays this layer now.","type":"boolean"},"is_solo":{"description":"The label starts with `S`.","type":"boolean"},"name":{"description":"Label of the layer; `$0`, `$1` for unnamed `$:` blocks.","type":"string"}},"required":["name","is_muted","is_solo","is_playing"],"type":"object"},"type":"array"},"output":{"description":"Audio backend that plays, such as Core Audio; empty when silent.","type":"string"},"source":{"description":"Track file or `code`; empty when unknown.","type":"string"},"warnings":{"items":{"type":"string"},"type":"array"}},"required":["is_playing","cycle","cps","layers","events_sent","output","warnings","source","is_changed"],"type":"object"},"tag":"mutation"},{"doc":"What plays now: the layers, the cycle and the warnings.","handler":"status","id":"status","parameters":[],"result":{"additionalProperties":false,"description":"What the engine plays.","properties":{"cps":{"description":"Cycles per second of the playing track.","type":["number","null"]},"cycle":{"description":"Current cycle, or None when silent.","type":["number","null"]},"events_sent":{"description":"Notes sent to the synthesizer since play.","type":"integer"},"is_changed":{"description":"The call replaced a playing track without a gap.","type":"boolean"},"is_playing":{"type":"boolean"},"layers":{"items":{"additionalProperties":false,"description":"One named part of a track, such as `drums:` or `$:`.","properties":{"is_muted":{"description":"The label starts or ends with `_`.","type":"boolean"},"is_playing":{"description":"The engine plays this layer now.","type":"boolean"},"is_solo":{"description":"The label starts with `S`.","type":"boolean"},"name":{"description":"Label of the layer; `$0`, `$1` for unnamed `$:` blocks.","type":"string"}},"required":["name","is_muted","is_solo","is_playing"],"type":"object"},"type":"array"},"output":{"description":"Audio backend that plays, such as Core Audio; empty when silent.","type":"string"},"source":{"description":"Track file or `code`; empty when unknown.","type":"string"},"warnings":{"items":{"type":"string"},"type":"array"}},"required":["is_playing","cycle","cps","layers","events_sent","output","warnings","source","is_changed"],"type":"object"},"tag":"observation"},{"doc":"The notes that a track plays from cycle `begin` to `end`, to read a\npattern without listening.","handler":"events","id":"events","parameters":[{"doc":"Track file path, or the Strudel code itself.","name":"track","required":true,"type":"string"},{"default":[],"doc":"Layers to use, by label. An empty list uses the layers Strudel plays.","name":"layers","required":false,"type":["array","string","null"]},{"default":0,"doc":"First cycle.","name":"begin","required":false,"type":"number"},{"default":1,"doc":"Cycle after the last one.","name":"end","required":false,"type":"number"},{"default":200,"doc":"Most notes to return.","name":"limit","required":false,"type":"integer"}],"result":{"additionalProperties":false,"description":"The notes of a time span of a track.","properties":{"cps":{"type":"number"},"events":{"items":{"additionalProperties":false,"description":"One note of a track.","properties":{"cycle":{"type":"number"},"duration":{"description":"Seconds the note sounds.","type":"number"},"layer":{"type":["string","null"]},"time":{"description":"Seconds from the start.","type":"number"},"value":{"description":"Controls of the note, such as s, note, gain.","type":"object"}},"required":["layer","cycle","time","duration","value"],"type":"object"},"type":"array"},"layers":{"items":{"type":"string"},"type":"array"},"total":{"description":"Notes in the span; `events` holds at most `limit`.","type":"integer"},"warnings":{"items":{"type":"string"},"type":"array"}},"required":["cps","layers","total","events","warnings"],"type":"object"},"tag":"observation"},{"doc":"Render a track offline, faster than real time, to an audio file.\n\nSamples download once into the cache. The Python implementation can use lameenc for MP3. All other compressed formats need FFmpeg. The Babashka implementation needs FFmpeg for all compressed formats.","handler":"export","id":"export","parameters":[{"doc":"Track file path, or the Strudel code itself.","name":"track","required":true,"type":"string"},{"doc":"Audio file to write: .wav, .mp3, .flac, .ogg, .opus, .m4a, .aac.","name":"out","required":true,"type":"string"},{"default":[],"doc":"Layers to use, by label. An empty list uses the layers Strudel plays.","name":"layers","required":false,"type":["array","string","null"]},{"default":0,"doc":"Cycles to render; 0 uses seconds, else 8 cycles.","name":"cycles","required":false,"type":"number"},{"default":0,"doc":"Seconds to render, when cycles is 0.","name":"seconds","required":false,"type":"number"},{"default":2,"doc":"Seconds after the last cycle, for releases and reverb.","name":"tail","required":false,"type":"number"},{"default":false,"doc":"Write one file for each layer, named `<out>.<layer>.<ext>`.","name":"stems","required":false,"type":"boolean"},{"default":192,"doc":"Kilobits per second for MP3, Ogg, Opus and AAC.","name":"bitrate","required":false,"type":"integer"}],"result":{"additionalProperties":false,"description":"The audio files of one export.","properties":{"cps":{"type":"number"},"cycles":{"type":"number"},"files":{"items":{"additionalProperties":false,"description":"One written audio file.","properties":{"attachment_id":{"description":"Vis attachment that plays the file; empty outside Vis.","type":"string"},"events":{"description":"Notes rendered.","type":"integer"},"layer":{"description":"The stem's layer, or None for the mix.","type":["string","null"]},"path":{"type":"string"},"peak":{"description":"Highest sample, 0 to 1; near 1 can clip.","type":"number"},"rms":{"description":"Average loudness, 0 to 1.","type":"number"},"seconds":{"type":"number"},"size_bytes":{"type":"integer"}},"required":["path","layer","seconds","events","peak","rms","size_bytes","attachment_id"],"type":"object"},"type":"array"},"source":{"type":"string"},"warnings":{"items":{"type":"string"},"type":"array"}},"required":["source","cps","cycles","files","warnings"],"type":"object"},"tag":"mutation"},{"doc":"Sounds a track can name with `s`, as `name:files`, and the drum\nmachine banks for `.bank(...)`.\n\nsuperdough, the engine of strudel.cc, plays every synth, effect,\nsoundfont (`gm_*`) and ZZFX sound.","handler":"sounds","id":"sounds","parameters":[{"default":"","doc":"Regular expression on the sound name, such as `bd|sd` or `piano`.","name":"filter","required":false,"type":"string"},{"default":false,"doc":"Download the sample maps again.","name":"refresh","required":false,"type":"boolean"},{"default":300,"doc":"Most names to return.","name":"limit","required":false,"type":"integer"}],"result":{"additionalProperties":false,"description":"Sounds that tracks can name with `s`.","properties":{"banks":{"items":{"type":"string"},"type":"array"},"errors":{"items":{"type":"string"},"type":"array"},"sounds":{"items":{"type":"string"},"type":"array"},"synths":{"description":"Built-in oscillators, which need no samples.","items":{"type":"string"},"type":"array"},"total":{"type":"integer"}},"required":["total","sounds","banks","synths","errors"],"type":"object"},"tag":"observation"}],"version":"0.3.0"}
+{
+  "contract_version": 2,
+  "name": "vis-music",
+  "version": "0.3.0",
+  "description": "Compose music as Strudel code, play it live layer by layer, and export WAV, MP3 or stems.",
+  "category": "tools",
+  "alias": "music",
+  "prompts": {
+    "babashka": "A track is Strudel code. Tools with a track argument accept a file path or the code. Give options in one map:\n  (music/check track) returns TrackInfo.\n  (music/save path code {:overwrite true}) returns TrackInfo.\n  (music/play track {:layers [] :cps 0}) returns Playback.\n  (music/stop {:shutdown false}) returns Playback.\n  (music/status) returns Playback.\n  (music/events track {:layers [] :begin 0 :end 1 :limit 200}) returns Events.\n  (music/export track out {:layers [] :cycles 0 :seconds 0 :tail 2 :stems false :bitrate 192}) returns Export.\n  (music/sounds {:filter \"\" :refresh false :limit 300}) returns SoundList.\nWrite a track as named layers, one pattern each: `setcpm(120/4)`, `drums: s(\"bd*4, hh*8\").bank(\"RolandTR909\")`, `bass: note(\"c2 eb2 g1\").s(\"sawtooth\")`. A label that starts or ends with `_` is muted; one that starts with `S` plays solo.\nRun `(music/check track)` after each change. The result lists unknown sounds. `(music/play track)` returns at once. Call it again to change the sound. `(music/stop)` stops it.\n`(music/export track out)` writes WAV, MP3, FLAC, Ogg, Opus, M4A, or AAC. `(music/sounds {:filter \"piano|bd\"})` finds sample names and banks.",
+    "python": "music surface active — a track is Strudel code; each tool takes a track file path or the code:\n  music.check(track) -> TrackInfo\n  music.save(path, code, *, overwrite=True) -> TrackInfo\n  music.play(track, *, layers=(), cps=0) -> Playback\n  music.stop(*, shutdown=False) -> Playback\n  music.status() -> Playback\n  music.events(track, *, layers=(), begin=0, end=1, limit=200) -> Events\n  music.export(track, out, *, layers=(), cycles=0, seconds=0, tail=2, stems=False, bitrate=192) -> Export\n  music.sounds(filter='', *, refresh=False, limit=300) -> SoundList\nWrite a track as named layers, one pattern each: `setcpm(120/4)`, `drums: s(\"bd*4, hh*8\").bank(\"RolandTR909\")`, `bass: note(\"c2 eb2 g1\").s(\"sawtooth\")`. A label that starts or ends with `_` is muted; one that starts with `S` plays solo.\nRun `music.check` after each change; it names unknown sounds. `music.play` returns at once: play again to change the sound, and `music.stop()` ends it.\n`music.export` writes wav, mp3, flac, ogg, opus or m4a. `music.sounds(\"piano|bd\")` finds sample names and banks."
+  },
+  "settings": [],
+  "env": [
+    "VIS_MUSIC_CACHE",
+    "VIS_MUSIC_WEBAUDIO",
+    "VIS_MUSIC_OFFLINE",
+    "VIS_MUSIC_NO_AUDIO",
+    "VIS_MUSIC_DEBUG",
+    "XDG_CACHE_HOME"
+  ],
+  "skills": [],
+  "tools": [
+    {
+      "doc": "Compile a track and list its layers, tempo and unknown sounds.\n\nRaises MusicError with the compiler's message when the code is wrong.",
+      "id": "check",
+      "parameters": [
+        {
+          "doc": "Track file path, or the Strudel code itself.",
+          "name": "track",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "$ref": "#/$defs/track_info"
+      },
+      "tag": "observation"
+    },
+    {
+      "doc": "Check a track, then write it to a file. A track that does not compile\nis not written: MusicError says why.",
+      "id": "save",
+      "parameters": [
+        {
+          "doc": "Track file to write. A path without a suffix gets `.strudel`.",
+          "name": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "doc": "Strudel code of the track.",
+          "name": "code",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "default": true,
+          "doc": "Replace a file that exists.",
+          "name": "overwrite",
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "result": {
+        "$ref": "#/$defs/track_info"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "Play a track live on the speakers, and return at once.\n\nThe sound goes on until the stop tool. A second play replaces the\nplaying track on the next beat without a gap, so call it again after each\nchange, or with other `layers` to hear one part alone. Visual methods\ndraw nothing; `.midi()`, OSC and the microphone do not play.",
+      "id": "play",
+      "parameters": [
+        {
+          "doc": "Track file path, or the Strudel code itself.",
+          "name": "track",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "default": [],
+          "doc": "Layers to use, by label. An empty list uses the layers Strudel plays.",
+          "name": "layers",
+          "required": false,
+          "type": [
+            "array",
+            "string",
+            "null"
+          ]
+        },
+        {
+          "default": 0,
+          "doc": "Tempo in cycles per second; 0 keeps the track's own.",
+          "name": "cps",
+          "required": false,
+          "type": "number"
+        }
+      ],
+      "result": {
+        "$ref": "#/$defs/playback"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "Stop the sound.",
+      "id": "stop",
+      "parameters": [
+        {
+          "default": false,
+          "doc": "Also end the engine process; the next call starts it again.",
+          "name": "shutdown",
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "result": {
+        "$ref": "#/$defs/playback"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "What plays now: the layers, the cycle and the warnings.",
+      "id": "status",
+      "parameters": [],
+      "result": {
+        "$ref": "#/$defs/playback"
+      },
+      "tag": "observation"
+    },
+    {
+      "doc": "The notes that a track plays from cycle `begin` to `end`, to read a\npattern without listening.",
+      "id": "events",
+      "parameters": [
+        {
+          "doc": "Track file path, or the Strudel code itself.",
+          "name": "track",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "default": [],
+          "doc": "Layers to use, by label. An empty list uses the layers Strudel plays.",
+          "name": "layers",
+          "required": false,
+          "type": [
+            "array",
+            "string",
+            "null"
+          ]
+        },
+        {
+          "default": 0,
+          "doc": "First cycle.",
+          "name": "begin",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "default": 1,
+          "doc": "Cycle after the last one.",
+          "name": "end",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "default": 200,
+          "doc": "Most notes to return.",
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "description": "The notes of a time span of a track.",
+        "properties": {
+          "cps": {
+            "type": "number"
+          },
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "description": "One note of a track.",
+              "properties": {
+                "cycle": {
+                  "type": "number"
+                },
+                "duration": {
+                  "description": "Seconds the note sounds.",
+                  "type": "number"
+                },
+                "layer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "time": {
+                  "description": "Seconds from the start.",
+                  "type": "number"
+                },
+                "value": {
+                  "description": "Controls of the note, such as s, note, gain.",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "layer",
+                "cycle",
+                "time",
+                "duration",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "Notes in the span; `events` holds at most `limit`.",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cps",
+          "layers",
+          "total",
+          "events",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "tag": "observation"
+    },
+    {
+      "doc": "Render a track offline, faster than real time, to an audio file.\n\nSamples download once into the cache. The Python implementation can use lameenc for MP3. All other compressed formats need FFmpeg. The Babashka implementation needs FFmpeg for all compressed formats.",
+      "id": "export",
+      "parameters": [
+        {
+          "doc": "Track file path, or the Strudel code itself.",
+          "name": "track",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "doc": "Audio file to write: .wav, .mp3, .flac, .ogg, .opus, .m4a, .aac.",
+          "name": "out",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "default": [],
+          "doc": "Layers to use, by label. An empty list uses the layers Strudel plays.",
+          "name": "layers",
+          "required": false,
+          "type": [
+            "array",
+            "string",
+            "null"
+          ]
+        },
+        {
+          "default": 0,
+          "doc": "Cycles to render; 0 uses seconds, else 8 cycles.",
+          "name": "cycles",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "default": 0,
+          "doc": "Seconds to render, when cycles is 0.",
+          "name": "seconds",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "default": 2,
+          "doc": "Seconds after the last cycle, for releases and reverb.",
+          "name": "tail",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "default": false,
+          "doc": "Write one file for each layer, named `<out>.<layer>.<ext>`.",
+          "name": "stems",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "default": 192,
+          "doc": "Kilobits per second for MP3, Ogg, Opus and AAC.",
+          "name": "bitrate",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "description": "The audio files of one export.",
+        "properties": {
+          "cps": {
+            "type": "number"
+          },
+          "cycles": {
+            "type": "number"
+          },
+          "files": {
+            "items": {
+              "additionalProperties": false,
+              "description": "One written audio file.",
+              "properties": {
+                "attachment_id": {
+                  "description": "Vis attachment that plays the file; empty outside Vis.",
+                  "type": "string"
+                },
+                "events": {
+                  "description": "Notes rendered.",
+                  "type": "integer"
+                },
+                "layer": {
+                  "description": "The stem's layer, or None for the mix.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "path": {
+                  "type": "string"
+                },
+                "peak": {
+                  "description": "Highest sample, 0 to 1; near 1 can clip.",
+                  "type": "number"
+                },
+                "rms": {
+                  "description": "Average loudness, 0 to 1.",
+                  "type": "number"
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "size_bytes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "path",
+                "layer",
+                "seconds",
+                "events",
+                "peak",
+                "rms",
+                "size_bytes",
+                "attachment_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "cps",
+          "cycles",
+          "files",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "Sounds a track can name with `s`, as `name:files`, and the drum\nmachine banks for `.bank(...)`.\n\nsuperdough, the engine of strudel.cc, plays every synth, effect,\nsoundfont (`gm_*`) and ZZFX sound.",
+      "id": "sounds",
+      "parameters": [
+        {
+          "default": "",
+          "doc": "Regular expression on the sound name, such as `bd|sd` or `piano`.",
+          "name": "filter",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "default": false,
+          "doc": "Download the sample maps again.",
+          "name": "refresh",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "default": 300,
+          "doc": "Most names to return.",
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "description": "Sounds that tracks can name with `s`.",
+        "properties": {
+          "banks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sounds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "synths": {
+            "description": "Built-in oscillators, which need no samples.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "sounds",
+          "banks",
+          "synths",
+          "errors"
+        ],
+        "type": "object"
+      },
+      "tag": "observation"
+    }
+  ],
+  "$defs": {
+    "track_info": {
+      "additionalProperties": false,
+      "description": "What a track contains, after it compiled.",
+      "properties": {
+        "cps": {
+          "description": "Cycles per second.",
+          "type": "number"
+        },
+        "events_in_4_cycles": {
+          "description": "Notes that the first four cycles play.",
+          "type": "integer"
+        },
+        "is_saved": {
+          "description": "The call wrote the track file.",
+          "type": "boolean"
+        },
+        "layers": {
+          "description": "Layers in the order of the code.",
+          "items": {
+            "$ref": "#/$defs/layer"
+          },
+          "type": "array"
+        },
+        "source": {
+          "description": "Track file, or `code` for code given inline.",
+          "type": "string"
+        },
+        "warnings": {
+          "description": "Sounds that are unknown or cannot play.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "cps",
+        "layers",
+        "events_in_4_cycles",
+        "warnings",
+        "is_saved"
+      ],
+      "type": "object"
+    },
+    "layer": {
+      "additionalProperties": false,
+      "description": "One named part of a track, such as `drums:` or `$:`.",
+      "properties": {
+        "is_muted": {
+          "description": "The label starts or ends with `_`.",
+          "type": "boolean"
+        },
+        "is_playing": {
+          "description": "The engine plays this layer now.",
+          "type": "boolean"
+        },
+        "is_solo": {
+          "description": "The label starts with `S`.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Label of the layer; `$0`, `$1` for unnamed `$:` blocks.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "is_muted",
+        "is_solo",
+        "is_playing"
+      ],
+      "type": "object"
+    },
+    "playback": {
+      "additionalProperties": false,
+      "description": "What the engine plays.",
+      "properties": {
+        "cps": {
+          "description": "Cycles per second of the playing track.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cycle": {
+          "description": "Current cycle, or None when silent.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "events_sent": {
+          "description": "Notes sent to the synthesizer since play.",
+          "type": "integer"
+        },
+        "is_changed": {
+          "description": "The call replaced a playing track without a gap.",
+          "type": "boolean"
+        },
+        "is_playing": {
+          "type": "boolean"
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/layer"
+          },
+          "type": "array"
+        },
+        "output": {
+          "description": "Audio backend that plays, such as Core Audio; empty when silent.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Track file or `code`; empty when unknown.",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "is_playing",
+        "cycle",
+        "cps",
+        "layers",
+        "events_sent",
+        "output",
+        "warnings",
+        "source",
+        "is_changed"
+      ],
+      "type": "object"
+    }
+  },
+  "implementations": {
+    "babashka": {
+      "entry": "babashka/extension.bb",
+      "ns": "vis-music.extension"
+    },
+    "python": {
+      "entry": "extension.py"
+    }
+  }
+}

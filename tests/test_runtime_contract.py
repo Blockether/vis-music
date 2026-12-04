@@ -17,6 +17,13 @@ from vis_music.tools import MusicTools
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = json.loads((ROOT / "vis-extension.json").read_text())
+
+
+def package_result(result):
+    """Give the result validator the package definitions."""
+    return {**result, "$defs": CONTRACT["$defs"]}
+
+
 FIXTURE = json.loads((ROOT / "tests/fixtures/music-parity.json").read_text())
 TOOLS = {t["id"]: t for t in CONTRACT["tools"]}
 
@@ -44,7 +51,7 @@ def replay_python(music):
         else:
             result = getattr(music, call["id"])(*args, **call.get("options", {}))
             data = json.loads(json.dumps(dataclasses.asdict(result)))
-            Draft202012Validator(TOOLS[call["id"]]["result"]).validate(data)
+            Draft202012Validator(package_result(TOOLS[call["id"]]["result"])).validate(data)
             results.append(data)
     return results
 
