@@ -6,8 +6,10 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from runpy import run_path
 
 import pytest
+from blockether.vis import _extension_bindings
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
@@ -25,7 +27,22 @@ def package_result(result):
 
 
 FIXTURE = json.loads((ROOT / "tests/fixtures/music-parity.json").read_text())
-TOOLS = {t["id"]: t for t in CONTRACT["tools"]}
+TOOLS = {t["id"]: t for t in CONTRACT["groups"][0]["methods"]}
+
+
+def test_python_entry_binds_declared_tools(monkeypatch, tmp_path):
+    cache = tmp_path / "music-cache"
+    monkeypatch.setenv("VIS_MUSIC_CACHE", str(cache))
+    binding = _extension_bindings.PackageBindings(CONTRACT)
+    token = _extension_bindings.current.set(binding)
+    try:
+        entry = run_path(str(ROOT / "extension.py"))
+        assert entry["extension"].to_declaration() == CONTRACT
+    finally:
+        _extension_bindings.current.reset(token)
+    assert binding.callbacks.keys() == {f"tool:music.{name}" for name in TOOLS}
+    assert cache.is_dir()
+    assert binding.grants == [{"path": str(cache), "mode": "read", "reason": "Keep downloaded samples and renders."}]
 
 
 def test_contract_matches_extension_schema():

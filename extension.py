@@ -1,6 +1,5 @@
 """Vis entrypoint. The tools themselves live in vis_music."""
 
-import inspect
 import os
 
 from blockether import vis
@@ -18,7 +17,6 @@ from vis_music.engine import cache_dir
 from vis_music.results import size_text
 from vis_music.tools import MusicTools
 
-VERSION = "0.3.0"
 MAX_ROWS = 40
 
 
@@ -121,71 +119,31 @@ def _sounds(label, result):
     )
 
 
-extension = vis.Extension(
-    name="vis-music",
-    description="Compose music as Strudel code, play it live layer by layer, and export WAV, MP3 or stems.",
-    version=VERSION,
-    alias="music",
-)
+extension = vis.Extension()
 
 
-def _bind(name, label, build, *, tag="observation", show_start=True, code=False):
-    """Attach one Activity presentation to a method of MusicTools."""
-    setattr(
-        MusicTools,
-        name,
-        extension.method(
-            tag=tag,
-            activity=presentation.activity(
-                label,
-                lambda result: build(label, result),
-                show_start=show_start,
-                describe=presentation.code_argument("javascript") if code else None,
-            ),
-        )(getattr(MusicTools, name)),
+def _bind(method, label, build, *, code=False):
+    extension.method(
+        method,
+        activity=presentation.activity(
+            label,
+            lambda result: build(label, result),
+            describe=presentation.code_argument("javascript") if code else None,
+        ),
     )
 
 
-_bind("check", "Check track", _track, code=True)
-_bind("save", "Save track", _track, tag="mutation")
-_bind("play", "Play track", _playback, tag="mutation", code=True)
-_bind("stop", "Stop music", _playback, tag="mutation", show_start=False)
-_bind("status", "Music status", _playback, show_start=False)
-_bind("events", "Track notes", _events, code=True)
-_bind("export", "Export track", _export, tag="mutation")
-_bind("sounds", "List sounds", _sounds, show_start=False)
-
-VERBS = ("check", "save", "play", "stop", "status", "events", "export", "sounds")
-
-
-def _signature(verb):
-    shown = inspect.signature(getattr(MusicTools, verb))
-    params = []
-    for p in list(shown.parameters.values())[1:]:
-        text = p.name if p.default is inspect.Parameter.empty else f"{p.name}={p.default!r}"
-        if p.kind is inspect.Parameter.KEYWORD_ONLY and "*" not in params:
-            params.append("*")
-        params.append(text)
-    returned = shown.return_annotation
-    returned = returned if isinstance(returned, str) else getattr(returned, "__name__", "")
-    return f"  music.{verb}({', '.join(params)}) -> {returned}"
-
-
-PROMPT = "\n".join(
-    [
-        "music surface active — a track is Strudel code; each tool takes a track file path or the code:",
-        *(_signature(verb) for verb in VERBS),
-        'Write a track as named layers, one pattern each: `setcpm(120/4)`, `drums: s("bd*4, hh*8").bank("RolandTR909")`,'
-        ' `bass: note("c2 eb2 g1").s("sawtooth")`. A label that starts or ends with `_` is muted; one that starts with `S` plays solo.',
-        "Run `music.check` after each change; it names unknown sounds. `music.play` returns at once: play again to change"
-        " the sound, and `music.stop()` ends it.",
-        '`music.export` writes wav, mp3, flac, ogg, opus or m4a. `music.sounds("piano|bd")` finds sample names and banks.',
-    ]
-)
+_bind(MusicTools.check, "Check track", _track, code=True)
+_bind(MusicTools.save, "Save track", _track)
+_bind(MusicTools.play, "Play track", _playback, code=True)
+_bind(MusicTools.stop, "Stop music", _playback)
+_bind(MusicTools.status, "Music status", _playback)
+_bind(MusicTools.events, "Track notes", _events, code=True)
+_bind(MusicTools.export, "Export track", _export)
+_bind(MusicTools.sounds, "List sounds", _sounds)
 
 _cache = cache_dir()
 _cache.mkdir(parents=True, exist_ok=True)
-
 extension.grant(_cache, reason="Keep downloaded samples and renders.")
+
 extension.expose(MusicTools(workspace_root=vis.context.workspace_root, attach=vis.Attachment.publish), name="music")
-extension.prompt = PROMPT

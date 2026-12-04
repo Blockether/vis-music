@@ -32,11 +32,11 @@ def local_sdk():
 
     def start(command, *, allow_read_write=(), **options):
         with backend.bind(session_id="tests"):
-            return vis.Shell(command, **options)
+            return vis.Bash(command, **options)
 
     def attach(shell_id):
         with backend.bind(session_id="tests"):
-            return vis.Shell.attach(shell_id)
+            return vis.Bash.attach(shell_id)
 
     with pytest.MonkeyPatch.context() as patch, vis.testing.LocalBackend() as backend:
         patch.setattr(process, "shell_call", start)
