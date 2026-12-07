@@ -34,8 +34,10 @@ Then run `/reload` in Vis.
 
 Vis uses the music implementation for your agent runtime.
 
-- **Python** needs Python 3.12 or newer. It supplies Node.js as a Python
-  dependency and can use `lameenc` for MP3.
+- **Python** needs Python 3.12 or newer. Vis installs only the wheels in
+  `requirements.lock`, so the Python tools use Node.js 22 or newer on `PATH`
+  and FFmpeg for MP3. Outside Vis, `uv sync` also supplies Node.js and
+  `lameenc` as Python dependencies.
 - **Babashka** needs standalone Node.js 22 or newer and `tar` on `PATH`.
   Install FFmpeg to export compressed audio. Babashka does not need Python.
   It uses the jailed shell service in Vis.

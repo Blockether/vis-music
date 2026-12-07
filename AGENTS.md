@@ -9,7 +9,8 @@
 - Do not put "strudel" or "tidal" in a package or project name; the Strudel
   authors ask for this.
 - A release is the tag `vVERSION`. Change `version` in `pyproject.toml` and
-  `VERSION` in `extension.py` together. The Vis Extension Center accepts at most
+  `vis-extension.json` together. Vis installs only `requirements.lock` and the
+  wheels in `wheelhouse/`. Change them when the vis-lang-interface pin changes. The Vis Extension Center accepts at most
   two `keywords`.
 - Tests: `uv run pytest`. They are offline. On a machine without an audio
   device, set `VIS_MUSIC_NO_AUDIO=1`: the play test then checks the error.

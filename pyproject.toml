@@ -1,13 +1,13 @@
 [project]
 name = "vis-music"
-version = "0.3.0"
+version = "0.3.1"
 description = "Compose music for Vis as Strudel code: play it live layer by layer and export WAV, MP3 or stems."
 keywords = ["media", "music"]
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [
   "vis-agent>=0.8.0",
-  "vis-lang-interface @ git+https://github.com/Blockether/vis-lang-interface@40e5ed7f3aa1963b90330cf8173e4ca7962ea3a3",
+  "vis-lang-interface @ git+https://github.com/Blockether/vis-lang-interface@ed4a333bfcd89c00cf66e7959b2884dd12961693",
   "nodejs-wheel-binaries>=22",
   "lameenc>=1.7; sys_platform != 'win32'",
 ]

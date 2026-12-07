@@ -36,10 +36,10 @@ jobs:
         run: |
           set -euo pipefail
           package=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
-          registered=$(python3 -c "import re,pathlib;print(re.search(r'VERSION = \"([^\"]+)\"', pathlib.Path('extension.py').read_text()).group(1))")
+          registered=$(python3 -c "import json,pathlib;print(json.loads(pathlib.Path('vis-extension.json').read_text())['version'])")
           for found in "$package" "$registered"; do
             if [ "v$found" != "$GITHUB_REF_NAME" ]; then
-              echo "Tag $GITHUB_REF_NAME disagrees with pyproject version $package and extension version $registered." >&2
+              echo "Tag $GITHUB_REF_NAME disagrees with pyproject version $package and vis-extension.json version $registered." >&2
               exit 1
             fi
           done
