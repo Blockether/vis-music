@@ -144,6 +144,6 @@ _bind(MusicTools.sounds, "List sounds", _sounds)
 
 _cache = cache_dir()
 _cache.mkdir(parents=True, exist_ok=True)
-extension.grant(_cache, reason="Keep downloaded samples and renders.")
+extension.grant(_cache, "read_write", reason="Keep downloaded samples and renders.")
 
 extension.expose(MusicTools(workspace_root=vis.context.workspace_root, attach=vis.Attachment.publish), name="music")

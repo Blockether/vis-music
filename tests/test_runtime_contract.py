@@ -42,7 +42,20 @@ def test_python_entry_binds_declared_tools(monkeypatch, tmp_path):
         _extension_bindings.current.reset(token)
     assert binding.callbacks.keys() == {f"tool:music.{name}" for name in TOOLS}
     assert cache.is_dir()
-    assert binding.grants == [{"path": str(cache), "mode": "read", "reason": "Keep downloaded samples and renders."}]
+    # The engine writes samples and renders there, so the grant is read_write.
+    assert binding.grants == [
+        {"path": str(cache), "mode": "read_write", "reason": "Keep downloaded samples and renders."}
+    ]
+
+
+def test_a_jailed_worker_keeps_its_cache_in_the_user_home(monkeypatch, tmp_path):
+    from vis_music.engine import cache_dir
+
+    monkeypatch.delenv("VIS_MUSIC_CACHE", raising=False)
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "scratch"))
+    monkeypatch.setenv("VIS_USER_HOME", str(tmp_path / "user"))
+    assert cache_dir() == tmp_path / "user" / ".cache" / "vis-music"
 
 
 def test_contract_matches_extension_schema():

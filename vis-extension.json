@@ -14,6 +14,19 @@
     "VIS_MUSIC_DEBUG",
     "XDG_CACHE_HOME"
   ],
+  "grants": [
+    {
+      "path": "~/.cache/vis-music",
+      "mode": "read_write",
+      "reason": "Keep downloaded samples and renders."
+    }
+  ],
+  "executables": [
+    {
+      "name": "node",
+      "reason": "Run the music engine when the nodejs-wheel package is not installed."
+    }
+  ],
   "skills": [],
   "tools": [],
   "$defs": {

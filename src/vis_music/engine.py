@@ -51,7 +51,10 @@ def cache_dir():
     named = os.environ.get("VIS_MUSIC_CACHE")
     if named:
         return Path(named).expanduser()
-    base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+    # A jailed worker has a scratch HOME. VIS_USER_HOME names the user home,
+    # so the cache persists across sessions.
+    home = os.environ.get("VIS_USER_HOME") or Path.home()
+    base = os.environ.get("XDG_CACHE_HOME") or Path(home) / ".cache"
     return Path(base) / "vis-music"
 
 
