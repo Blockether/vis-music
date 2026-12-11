@@ -6,27 +6,28 @@
   "category": "tools",
   "alias": "music",
   "settings": [],
-  "env": [
-    "VIS_MUSIC_CACHE",
-    "VIS_MUSIC_WEBAUDIO",
-    "VIS_MUSIC_OFFLINE",
-    "VIS_MUSIC_NO_AUDIO",
-    "VIS_MUSIC_DEBUG",
-    "XDG_CACHE_HOME"
-  ],
-  "grants": [
-    {
-      "path": "~/.cache/vis-music",
-      "mode": "read_write",
-      "reason": "Keep downloaded samples and renders."
+  "permissions": {
+    "files": [
+      {
+        "path": "~/.cache/vis-music",
+        "mode": "read_write",
+        "reason": "Keep downloaded samples and renders."
+      }
+    ],
+    "env": [
+      "VIS_MUSIC_CACHE",
+      "VIS_MUSIC_WEBAUDIO",
+      "VIS_MUSIC_OFFLINE",
+      "VIS_MUSIC_NO_AUDIO",
+      "VIS_MUSIC_DEBUG",
+      "XDG_CACHE_HOME"
+    ],
+    "executables": {
+      "node": {
+        "reason": "Run the music engine when the nodejs-wheel package is not installed."
+      }
     }
-  ],
-  "executables": [
-    {
-      "name": "node",
-      "reason": "Run the music engine when the nodejs-wheel package is not installed."
-    }
-  ],
+  },
   "skills": [],
   "tools": [],
   "$defs": {
